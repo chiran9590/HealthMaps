@@ -46,12 +46,12 @@ Deno.serve(async (req) => {
     }
 
     // ---------- upload-batch (admin): many files at once, keeping their relative paths ----------
-    // tiles must look like  {z}/{x}/{y}.png ; metadata is a plain file name (re-uploading replaces it)
+    // tiles / healthmap must look like  {z}/{x}/{y}.png ; metadata is a plain file name (re-uploading replaces it)
     if (body.action === "upload-batch") {
       if (caller.role !== "admin") return json({ error: "Admin role required" }, 403);
       const { clubId, kind } = body;
       const paths: string[] = Array.isArray(body.paths) ? body.paths.slice(0, 200) : [];
-      if (!clubId || !["tiles", "metadata"].includes(kind) || paths.length === 0) {
+      if (!clubId || !["tiles", "healthmap", "metadata"].includes(kind) || paths.length === 0) {
         return json({ error: "clubId, kind and paths are required" }, 400);
       }
       const { data: club } = await caller.admin.from("clubs").select("club_name").eq("id", clubId).maybeSingle();
@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
       const nameRe = /^[^\/\\\x00-\x1f]{1,150}$/;
       const items = [];
       for (const p of paths) {
-        const ok = kind === "tiles" ? tileRe.test(p) : nameRe.test(p) && p !== ".." && p !== ".";
+        const ok = kind !== "metadata" ? tileRe.test(p) : nameRe.test(p) && p !== ".." && p !== ".";
         if (!ok) return json({ error: `Not an allowed ${kind} path: ${p}` }, 400);
         const key = `${slug}/${kind}/${p}`;
         const uploadUrl = await presignUrl({

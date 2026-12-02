@@ -8,12 +8,12 @@
 input[type="text"],
 input[type="email"],
 input[type="password"] {
-  @apply w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500;
+  @apply w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-turf-500 focus:border-turf-500;
 }
 
 /* Button styles */
 .btn-primary {
-  @apply flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed;
+  @apply flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-turf-600 hover:bg-turf-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-turf-500 disabled:opacity-50 disabled:cursor-not-allowed;
 }
 
 /* Card styles */
@@ -29,3 +29,18 @@ input[type="password"] {
 .alert-success {
   @apply bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative;
 }
+
+
+/* ---------- HealthMaps theme ---------- */
+body { font-family: Figtree, ui-sans-serif, system-ui, sans-serif; color: #0d2926; background: #edf2f0; }
+h1, h2, h3 { font-family: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.01em; }
+
+/* Topographic contour lines: the page texture */
+.contour-bg {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='360' viewBox='0 0 520 360' fill='none' stroke='%23ffffff' stroke-opacity='0.07' stroke-width='1.2'%3E%3Cpath d='M-20 250C60 190 120 270 200 220S330 120 420 170 520 250 560 210'/%3E%3Cpath d='M-20 280C60 220 120 300 200 250S330 150 420 200 520 280 560 240'/%3E%3Cpath d='M-20 310C60 250 120 330 200 280S330 180 420 230 520 310 560 270'/%3E%3Cpath d='M-20 220C60 160 120 240 200 190S330 90 420 140 520 220 560 180'/%3E%3Cpath d='M-20 190C60 130 120 210 200 160S330 60 420 110 520 190 560 150'/%3E%3Cellipse cx='110' cy='80' rx='70' ry='36'/%3E%3Cellipse cx='110' cy='80' rx='48' ry='23'/%3E%3Cellipse cx='110' cy='80' rx='26' ry='11'/%3E%3Cellipse cx='400' cy='300' rx='84' ry='40'/%3E%3Cellipse cx='400' cy='300' rx='56' ry='26'/%3E%3Cellipse cx='400' cy='300' rx='28' ry='12'/%3E%3C/svg%3E");
+  background-size: 520px 360px;
+}
+.contour-bg-dark { background-color: #0d2926; }
+
+/* The health-map colour scale (poor -> healthy), used as a signature rule */
+.health-rule { background: linear-gradient(90deg, #d9483b 0%, #e9a23b 28%, #e6d34a 50%, #7cc243 75%, #1f9d55 100%); }

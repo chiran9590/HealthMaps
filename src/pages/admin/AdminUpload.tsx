@@ -8,7 +8,9 @@ interface Club { id: string; club_name: string }
 interface Picked { file: File; path: string }
 interface Failure { path: string; error: string }
 
-type Kind = 'tiles' | 'metadata';
+type Kind = 'tiles' | 'healthmap' | 'metadata';
+const isTiles = (k: Kind) => k !== 'metadata';
+const KIND_LABEL: Record<Kind, string> = { tiles: 'Normal map tiles', healthmap: 'Health-map tiles', metadata: 'Metadata (GeoJSON)' };
 
 /** "Health_Map/20/541082/349330.png" -> "20/541082/349330.png" (null if it is not a z/x/y tile) */
 export function toTilePath(rel: string): string | null {
@@ -41,7 +43,7 @@ const AdminUpload: React.FC = () => {
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [failed, setFailed] = useState<Failure[]>([]);
   const [finished, setFinished] = useState(false);
-  const [counts, setCounts] = useState({ tiles: 0, metadata: 0 });
+  const [counts, setCounts] = useState({ tiles: 0, healthmap: 0, metadata: 0 });
   const [metaNames, setMetaNames] = useState<string[]>([]);
   const folderInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -54,11 +56,14 @@ const AdminUpload: React.FC = () => {
   }, []);
 
   const loadCounts = async () => {
-    if (!clubId) { setCounts({ tiles: 0, metadata: 0 }); setMetaNames([]); return; }
-    const count = async (t: Kind) =>
-      (await supabase.from(t).select('*', { count: 'exact', head: true }).eq('club_id', clubId)).count ?? 0;
-    const [tiles, metadata] = await Promise.all([count('tiles'), count('metadata')]);
-    setCounts({ tiles, metadata });
+    if (!clubId) { setCounts({ tiles: 0, healthmap: 0, metadata: 0 }); setMetaNames([]); return; }
+    const countTiles = async (folder: string) =>
+      (await supabase.from('tiles').select('*', { count: 'exact', head: true })
+        .eq('club_id', clubId).like('file_path', `%/${folder}/%`)).count ?? 0;
+    const countMeta = async () =>
+      (await supabase.from('metadata').select('*', { count: 'exact', head: true }).eq('club_id', clubId)).count ?? 0;
+    const [tiles, healthmap, metadata] = await Promise.all([countTiles('tiles'), countTiles('healthmap'), countMeta()]);
+    setCounts({ tiles, healthmap, metadata });
     const { data } = await supabase.from('metadata').select('file_name').eq('club_id', clubId).order('file_name');
     setMetaNames((data || []).map((d: { file_name: string }) => d.file_name));
   };
@@ -69,7 +74,7 @@ const AdminUpload: React.FC = () => {
     const good: Picked[] = [];
     let skip = 0;
     for (const { file, rel } of raw) {
-      if (kind === 'tiles') {
+      if (isTiles(kind)) {
         const p = toTilePath(rel);
         if (p) good.push({ file, path: p }); else skip++;
       } else if (/\.(geojson|json)$/i.test(file.name)) {
@@ -78,7 +83,7 @@ const AdminUpload: React.FC = () => {
     }
     setPicked(good); setSkipped(skip); setFinished(false); setFailed([]);
     if (good.length === 0) {
-      showError('Nothing to upload', kind === 'tiles'
+      showError('Nothing to upload', isTiles(kind)
         ? 'Choose the tiles folder that contains the zoom/x/y.png structure (for example 20/541082/349330.png).'
         : 'Choose .geojson or .json files.');
     }
@@ -126,22 +131,22 @@ const AdminUpload: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">Upload to Cloudflare</h1>
+      <h1 className="font-display text-3xl font-bold text-ink">Upload to Cloudflare</h1>
 
-      <div className="bg-white rounded-lg border border-gray-100 shadow-sm p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="bg-white rounded-xl border border-mist-300 p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
         <label className="text-sm text-gray-700">Club
           <select value={clubId} onChange={(e) => setClubId(e.target.value)} disabled={busy}
-                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg">
+                  className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-lg bg-white">
             <option value="">— select a club —</option>
             {clubs.map((c) => <option key={c.id} value={c.id}>{c.club_name}</option>)}
           </select>
         </label>
         <div className="text-sm text-gray-700">Type
           <div className="mt-1 flex rounded-lg border border-gray-300 overflow-hidden">
-            {(['tiles', 'metadata'] as const).map((k) => (
+            {(['tiles', 'healthmap', 'metadata'] as const).map((k) => (
               <button key={k} type="button" disabled={busy} onClick={() => setKind(k)}
-                className={`flex-1 py-2 ${kind === k ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700'}`}>
-                {k === 'tiles' ? 'Health-map tiles' : 'Metadata (GeoJSON)'}
+                className={`flex-1 py-2 ${kind === k ? 'bg-turf-600 text-white' : 'bg-white text-gray-700'}`}>
+                {KIND_LABEL[k]}
               </button>
             ))}
           </div>
@@ -151,17 +156,17 @@ const AdminUpload: React.FC = () => {
       <div
         onDragOver={(e) => e.preventDefault()}
         onDrop={onDrop}
-        className={`border-2 border-dashed rounded-lg p-10 text-center bg-white ${clubId ? 'border-indigo-300' : 'border-gray-200 opacity-60'}`}
+        className={`border-2 border-dashed rounded-lg p-10 text-center bg-white ${clubId ? 'border-turf-300' : 'border-gray-200 opacity-60'}`}
       >
-        <Upload className="w-8 h-8 mx-auto text-indigo-500 mb-2" />
-        {kind === 'tiles' ? (
+        <Upload className="w-8 h-8 mx-auto text-turf-500 mb-2" />
+        {isTiles(kind) ? (
           <>
-            <div className="font-medium text-gray-800">Drop the tiles folder here</div>
+            <div className="font-medium text-gray-800">Drop the {kind === 'tiles' ? 'normal map' : 'health-map'} tiles folder here</div>
             <div className="text-sm text-gray-500 mb-4">
               The folder must contain the <code>zoom/x/y.png</code> structure, e.g. <code>20/541082/349330.png</code>
             </div>
             <button type="button" disabled={!clubId || busy} onClick={() => folderInput.current?.click()}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg disabled:opacity-50">
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-turf-600 text-white rounded-lg disabled:opacity-50">
               <FolderOpen className="w-4 h-4" /> Choose tiles folder
             </button>
             <input ref={folderInput} type="file" className="hidden" onChange={onInput}
@@ -172,7 +177,7 @@ const AdminUpload: React.FC = () => {
             <div className="font-medium text-gray-800">Drop GeoJSON files here</div>
             <div className="text-sm text-gray-500 mb-4">Course_boundary, Buildings, Open Water, Woodland… (.geojson / .json)</div>
             <button type="button" disabled={!clubId || busy} onClick={() => fileInput.current?.click()}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg disabled:opacity-50">
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-turf-600 text-white rounded-lg disabled:opacity-50">
               <Upload className="w-4 h-4" /> Choose files
             </button>
             <input ref={fileInput} type="file" multiple accept=".geojson,.json" className="hidden" onChange={onInput} />
@@ -181,20 +186,20 @@ const AdminUpload: React.FC = () => {
       </div>
 
       {picked.length > 0 && !busy && (
-        <div className="bg-white rounded-lg border border-indigo-200 shadow-sm p-5 flex items-center justify-between">
+        <div className="bg-white rounded-lg border border-turf-200 shadow-sm p-5 flex items-center justify-between">
           <div className="text-sm text-gray-700">
-            <b>{picked.length}</b> {kind === 'tiles' ? 'tiles' : 'files'} ready
-            {kind === 'tiles' && zooms.length > 0 && <> · zoom level{zooms.length > 1 ? 's' : ''} {zooms.join(', ')}</>}
+            <b>{picked.length}</b> {isTiles(kind) ? 'tiles' : 'files'} ready
+            {isTiles(kind) && zooms.length > 0 && <> · zoom level{zooms.length > 1 ? 's' : ''} {zooms.join(', ')}</>}
             {skipped > 0 && <span className="text-gray-500"> · {skipped} other file(s) ignored</span>}
           </div>
-          <button onClick={start} className="px-5 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">
+          <button onClick={start} className="px-5 py-2 bg-turf-600 text-white rounded-lg font-semibold hover:bg-turf-700">
             Upload {picked.length} file(s)
           </button>
         </div>
       )}
 
       {(busy || finished) && (
-        <div className="bg-white rounded-lg border border-gray-100 shadow-sm p-5">
+        <div className="bg-white rounded-xl border border-mist-300 p-5">
           <div className="flex justify-between text-sm text-gray-700 mb-2">
             <span className="flex items-center gap-2">
               {finished && (failed.length === 0
@@ -204,7 +209,7 @@ const AdminUpload: React.FC = () => {
             </span>
             <span>{progress.done} / {progress.total} ({pct}%)</span>
           </div>
-          <div className="h-2 bg-gray-100 rounded"><div className="h-2 bg-indigo-500 rounded" style={{ width: `${pct}%` }} /></div>
+          <div className="h-2 bg-gray-100 rounded"><div className="h-2 bg-turf-500 rounded" style={{ width: `${pct}%` }} /></div>
           {failed.length > 0 && (
             <div className="mt-4 text-sm">
               <div className="font-medium text-red-700 mb-1">{failed.length} failed</div>
@@ -217,9 +222,9 @@ const AdminUpload: React.FC = () => {
       )}
 
       {clubId && (
-        <div className="bg-white rounded-lg border border-gray-100 shadow-sm p-5 text-sm text-gray-700">
-          <div className="font-semibold text-gray-900 mb-2">Stored for this club</div>
-          <div>{counts.tiles} tile file(s) · {counts.metadata} metadata file(s)</div>
+        <div className="bg-white rounded-xl border border-mist-300 p-5 text-sm text-gray-700">
+          <div className="font-semibold text-ink mb-2">Stored for this club</div>
+          <div>{counts.tiles} normal-map tile(s) · {counts.healthmap} health-map tile(s) · {counts.metadata} metadata file(s)</div>
           {metaNames.length > 0 && <div className="mt-2 text-gray-500">{metaNames.join(' · ')}</div>}
         </div>
       )}

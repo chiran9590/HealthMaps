@@ -1,7 +1,8 @@
 // Supabase Edge Function: authenticated read-only proxy to a club's files in Cloudflare R2.
 // Used by the client map (Mapbox) to load tiles and GeoJSON layers without making the bucket public.
 //
-//   GET /functions/v1/club-files/tiles/{z}/{x}/{y}.png            -> {club}/tiles/{z}/{x}/{y}.png
+//   GET /functions/v1/club-files/tiles/{z}/{x}/{y}.png            -> {club}/tiles/{z}/{x}/{y}.png      (normal map)
+//   GET /functions/v1/club-files/healthmap/{z}/{x}/{y}.png        -> {club}/healthmap/{z}/{x}/{y}.png  (health map)
 //   GET /functions/v1/club-files/metadata/{file name}             -> {club}/metadata/{file name}
 //
 // Clients can only read their own club. Admins pass ?club=<club-slug>.
@@ -40,7 +41,7 @@ Deno.serve(async (req) => {
     const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
     const at = parts.indexOf("club-files");
     const [kind, ...rest] = parts.slice(at + 1);
-    if (!["tiles", "metadata"].includes(kind) || rest.length === 0) return fail(400, "Bad path");
+    if (!["tiles", "healthmap", "metadata"].includes(kind) || rest.length === 0) return fail(400, "Bad path");
     if (rest.some((p) => p === ".." || p === "." || p === "" || /[\x00-\x1f\\]/.test(p))) return fail(400, "Bad path");
 
     // Which club's folder may this caller read?

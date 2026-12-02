@@ -8,12 +8,15 @@ interface LogoutButtonProps {
   variant?: 'button' | 'dropdown';
   className?: string;
   showText?: boolean;
+  /** 'dark' = for dark backgrounds (sidebar/headers); 'light' keeps the original red button */
+  tone?: 'light' | 'dark';
 }
 
 const LogoutButton: React.FC<LogoutButtonProps> = ({ 
   variant = 'button', 
   className = '',
-  showText = true 
+  showText = true,
+  tone = 'light'
 }) => {
   const [loading, setLoading] = useState(false);
   const { signOut } = useAuth();
@@ -54,7 +57,7 @@ const LogoutButton: React.FC<LogoutButtonProps> = ({
     <button
       onClick={handleLogout}
       disabled={loading}
-      className={`flex items-center justify-center space-x-2 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${className}`}
+      className={`flex items-center justify-center space-x-2 px-4 py-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${tone === 'dark' ? 'bg-white/10 text-white border border-white/15 hover:bg-white/20 focus:ring-turf-300 focus:ring-offset-ink' : 'bg-red-600 text-white hover:bg-red-700 focus:ring-red-500'} ${className}`}
     >
       {loading ? (
         <>

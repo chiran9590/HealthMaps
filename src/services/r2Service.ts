@@ -14,7 +14,10 @@ export interface UploadResult {
   error?: string;
 }
 
-type Kind = 'tiles' | 'metadata';
+type Kind = 'tiles' | 'healthmap' | 'metadata';
+
+// normal-map and health-map tiles share the `tiles` table (told apart by their folder in file_path)
+const tableFor = (k: Kind) => (k === 'metadata' ? 'metadata' : 'tiles');
 
 function putWithProgress(url: string, file: File, onProgress?: (p: UploadProgress) => void): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -56,7 +59,7 @@ class R2Service {
       await putWithProgress(uploadUrl, file, onProgress);
 
       const { data: auth } = await supabase.auth.getUser();
-      const { error } = await supabase.from(kind).insert({
+      const { error } = await supabase.from(tableFor(kind)).insert({
         club_id: clubId,
         file_name: file.name,
         file_path: key,
@@ -135,11 +138,11 @@ class R2Service {
     try {
       for (let i = 0; i < rows.length; i += 50) {
         const paths = rows.slice(i, i + 50).map((r) => r.file_path as string);
-        const { error } = await supabase.from(kind).delete().eq('club_id', clubId).in('file_path', paths);
+        const { error } = await supabase.from(tableFor(kind)).delete().eq('club_id', clubId).in('file_path', paths);
         if (error) throw error;
       }
       for (let i = 0; i < rows.length; i += 500) {
-        const { error } = await supabase.from(kind).insert(rows.slice(i, i + 500));
+        const { error } = await supabase.from(tableFor(kind)).insert(rows.slice(i, i + 500));
         if (error) throw error;
       }
     } catch (e: any) {
@@ -150,7 +153,7 @@ class R2Service {
 
   /** File paths recorded for a club (reads the DB table, not R2). */
   async listFiles(clubId: string, kind: Kind): Promise<string[]> {
-    const { data, error } = await supabase.from(kind).select('file_path').eq('club_id', clubId);
+    const { data, error } = await supabase.from(tableFor(kind)).select('file_path').eq('club_id', clubId);
     return error ? [] : (data || []).map((r: { file_path: string }) => r.file_path);
   }
 
